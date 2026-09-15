@@ -1,0 +1,670 @@
+SKINTEL — PRODUCT ROADMAP (UPDATED)
+Multimodal AI-Powered Dermatological Diagnosis & Risk Screening System
+================================================================================
+
+PART 0 — REGULATORY & PRIVACY STANDARDS SKINTEL MUST FOLLOW
+================================================================================
+Researched and current as of the time of this roadmap. These are not optional
+engineering choices — they are legal/compliance requirements for any AI health
+product operating in India. Every module below is designed to satisfy these.
+
+--------------------------------------------------------------------------------
+0.1 — DPDPA 2023 (Digital Personal Data Protection Act) + DPDP Rules 2025
+--------------------------------------------------------------------------------
+- Health data is explicitly classified as SENSITIVE PERSONAL DATA under the
+  Act. This includes medical images, symptom responses, blood report values,
+  and diagnoses — i.e. almost everything SkinTel stores.
+- Requires EXPLICIT, FREE, SPECIFIC, INFORMED, UNAMBIGUOUS CONSENT before
+  processing. A pre-checked box or bundled consent is not valid. SkinTel's
+  patient onboarding must show a clear, plain-language notice (not legalese)
+  before any image/symptom/blood data is collected.
+- DATA MINIMIZATION: collect only what is clinically necessary. Do not collect
+  broad background/demographic data beyond what a module actually uses.
+- RIGHT TO ERASURE: patients can request deletion. SkinTel's design already
+  satisfies this via AES-256 per-user encryption keys — destroying the key
+  renders the record permanently unreadable without physically deleting rows
+  (satisfies erasure without breaking append-only audit/training integrity).
+- RIGHT TO ACCESS, CORRECTION, CONSENT WITHDRAWAL, GRIEVANCE REDRESSAL — must
+  be exposed to patients as real, usable actions, not just a written policy.
+- BREACH NOTIFICATION: must notify the Data Protection Board of India and
+  affected users if a breach occurs. Requires a documented breach-response
+  plan.
+- DATA PROTECTION IMPACT ASSESSMENT (DPIA): expected for any org processing
+  sensitive personal data at scale. Should be conducted before public launch,
+  and re-done whenever a major new data flow is added (e.g. blood report OCR).
+- ALGORITHMIC RISK VERIFICATION: the Act specifically calls out restrictions
+  and scrutiny for AI-driven decision-making — directly relevant to Module 5's
+  fusion output and Module 6's referral logic.
+- CROSS-BORDER DATA TRANSFER RESTRICTIONS: patient data (images, symptoms,
+  blood values) should stay hosted within India-compliant infrastructure
+  unless a lawful transfer mechanism is confirmed. Relevant to any future
+  cloud/hosting decisions.
+- PHASED ENFORCEMENT: DPDP Rules are rolling out in phases (Phase II ~Nov 2026
+  activates Consent Manager registration tied to ABDM; Phase III ~May 2027
+  covers full data fiduciary obligations). SkinTel should build to the FULL
+  standard now rather than the minimum currently enforced, since enforcement
+  is catching up quickly and retrofitting compliance later is far more costly.
+- Penalties for serious violations can reach up to ₹250 crore — this is not
+  a low-stakes compliance area.
+
+--------------------------------------------------------------------------------
+0.2 — CDSCO / Medical Devices Rules 2017 — Software as a Medical Device (SaMD)
+--------------------------------------------------------------------------------
+- CDSCO finalized its Guidance Document on Medical Device Software (MDSW) in
+  2026 (Doc No. CDSCO/MD/GD/MDSW/01/2026), following a 2025 draft. This is
+  DIRECTLY APPLICABLE to SkinTel.
+- SkinTel is a SaMD (Software as a Medical Device) — standalone diagnostic
+  software performing a medical function independently — NOT SiMD (software
+  embedded in physical hardware).
+- FOUR-TIER RISK CLASSIFICATION (Class A = lowest risk, Class D = highest),
+  based on: (1) medical purpose of the software, (2) significance of the
+  information for clinical decision-making, (3) severity of the condition
+  addressed.
+- CRITICAL: CDSCO has specifically classified AI-BASED CANCER DETECTION AND
+  DIAGNOSTIC SOFTWARE AS CLASS C (moderate-to-high risk). Since SkinTel's
+  disease scope includes malignant lesion screening (e.g. Basal Cell
+  Carcinoma), this places at least that part of SkinTel's functionality
+  under Class C oversight, requiring:
+    - Formal regulatory approval before clinical deployment
+    - Safety validation and continuous post-market monitoring
+    - Registration via the Sugam portal (Form MD-14/MD-15 depending on class)
+    - Quality Management System aligned with ISO 13485
+    - Software lifecycle process aligned with IEC 62304
+- ALGORITHM CHANGE PROTOCOL (ACP): CDSCO's guidance specifically allows AI/ML
+  tools to be updated iteratively (i.e. periodic retraining) WITHOUT requiring
+  a full re-licensing cycle for every model update — provided the change
+  follows a pre-approved, documented change protocol. This is highly relevant
+  to SkinTel's periodic retraining pipeline (Brick 1.8) — the retraining and
+  benchmarking process should be designed from day one to satisfy an ACP,
+  so future model updates don't require re-approval from scratch each time.
+- IMPLICATION FOR SKINTEL'S ROADMAP: Track A (academic 15-disease proof of
+  concept) does NOT require CDSCO registration — it is a research/educational
+  project, not a marketed medical device. Track B (the real product, once it
+  moves toward clinical deployment) DOES require this pathway, and the
+  malignant-lesion-screening component specifically will need Class C
+  handling. This should be budgeted into any real-world launch timeline.
+
+--------------------------------------------------------------------------------
+0.3 — Telemedicine Practice Guidelines, 2020 (National Medical Commission)
+--------------------------------------------------------------------------------
+- Governs how Registered Medical Practitioners (RMPs) may use digital tools,
+  including AI, in patient care.
+- CRITICAL RULE: AI and machine learning platforms are NOT PERMITTED to
+  independently provide consultations, diagnose conditions, or prescribe
+  medicines under these guidelines. AI may ONLY function as a
+  CLINICAL DECISION SUPPORT TOOL under the supervision of a registered
+  medical practitioner, who retains full responsibility for all clinical
+  decisions.
+- THIS DIRECTLY VALIDATES SKINTEL'S EXISTING ARCHITECTURE: the clinician
+  review queue, the Verified Index Collection, and the rule that AI output
+  is a "suggested" diagnosis/prescription template requiring clinician
+  confirmation are not just good design — they are a LEGAL REQUIREMENT,
+  not an optional safety feature. SkinTel must never present its output as
+  a final, unsupervised diagnosis to a patient in a context that bypasses
+  a licensed practitioner.
+- Seven cardinal elements required in any telemedicine-adjacent flow:
+  context, identification of RMP/patient, mode of communication, consent,
+  type of consultation, patient evaluation, and management.
+- Digital records must be retained for a MINIMUM OF 3 YEARS.
+- Prescriptions must display the RMP's registration number; Schedule X /
+  narcotic / psychotropic drugs cannot be prescribed via telemedicine
+  (not directly relevant to dermatology in most cases, but worth knowing).
+- 2024-2026 policy direction increasingly REQUIRES (not just encourages)
+  ABHA ID verification and integration with the National Digital Health
+  Ecosystem (NDHE) / ABDM, especially for any provider connected to
+  government health schemes.
+
+--------------------------------------------------------------------------------
+0.4 — ABDM (Ayushman Bharat Digital Mission) / ABHA Consent Framework
+--------------------------------------------------------------------------------
+- ABHA ID is India's national digital health identity. Over 840 million ABHA
+  IDs have been created as of 2026 — this is now standard infrastructure,
+  not a niche feature.
+- ABDM operates on a CONSENT LAYER: patients explicitly control which
+  providers can access their linked health records via a Consent Manager.
+  SkinTel's ABHA Care Context Push (sending diagnosis/reports to a patient's
+  national health record) must go through this consent-manager flow — it is
+  not a simple one-way data push.
+- DPDP Rules Phase II (~Nov 2026) specifically activates Consent Manager
+  registration tied to ABDM — SkinTel's Phase 2 ABHA integration plan should
+  be timed against this regulatory milestone, not built independently of it.
+- Practical requirements: ABDM-compliant platforms should handle ABHA
+  verification and consent flows automatically; audit trails for every
+  consent action; secure end-to-end encrypted data exchange.
+
+--------------------------------------------------------------------------------
+0.5 — Clinical Interoperability Standards
+--------------------------------------------------------------------------------
+- FHIR R4: all diagnostic/clinical outputs should be serialized as standard
+  FHIR resources (DiagnosticReport, ServiceRequest, DocumentReference) —
+  required for compatibility with Indian and international EHR systems
+  (Epic, Cerner, ABDM-linked systems).
+- ICD-11: disease classification and coding standard (WHO).
+- SNOMED-CT: clinical findings terminology.
+- LOINC: laboratory observation codes (relevant to blood marker reporting).
+- These are not just "nice to have" interoperability features — they are
+  effectively required for any product intending to integrate with India's
+  digital health ecosystem or with clinician-facing EHR workflows.
+
+--------------------------------------------------------------------------------
+0.6 — General AI/Clinical Safety Principles Applied Throughout
+--------------------------------------------------------------------------------
+- BIAS AND FAIRNESS MONITORING: skin tone bias (Fitzpatrick + Monk Skin Tone
+  scale) must be actively tracked, not just at initial training but on an
+  ongoing basis as the verified-data retraining loop grows the model.
+- EXPLAINABILITY: Grad-CAM and confidence/uncertainty reporting (MC Dropout)
+  are not just UX features — for a Class C-adjacent diagnostic tool,
+  explainability is increasingly an expected safety/regulatory practice
+  globally and should be treated as a hard requirement, not optional polish.
+- NOTHING SILENTLY EMPTY: every field's absence must be recorded with an
+  explicit reason code. This is both a data-integrity practice and a
+  defensibility practice — regulators and auditors expect explicit handling
+  of missing data, not silent nulls.
+- HUMAN-IN-THE-LOOP BY DESIGN: every diagnosis-adjacent output (prescription
+  templates, referral letters, disease labels used for retraining) requires
+  clinician confirmation before it has downstream effect. This is required
+  both by the Telemedicine Guidelines (Section 0.3) and by CDSCO's SaMD
+  post-market monitoring expectations.
+
+
+================================================================================
+PART 1 — TWO-TRACK PROJECT STRUCTURE
+================================================================================
+
+TRACK A — Academic / Proof-of-Concept (current focus, CV/report deliverable)
+--------------------------------------------------------------------------------
+- Fixed 15-disease set, 100% sourced from DermaCon-IN (real Indian clinical
+  camera images — no dermoscopic domain mismatch, no external web scraping).
+- Goal: prove that a focused, well-differentiated disease set trained with
+  proper class balancing outperforms the original broad 102-class baseline
+  (43.5% accuracy / 44.78% macro-F1).
+- One training run, one measured result, done. Does not need to keep growing.
+- Does NOT require CDSCO registration (research/educational scope, not a
+  marketed medical device).
+- Runs on Kaggle (free GPU quota) given local hardware/network constraints.
+
+TRACK B — Production System (the real product, grows over time)
+--------------------------------------------------------------------------------
+- Starts with Track A's 15-disease model as its initial output space.
+- Architected from day one to EXPAND — new diseases are added only after
+  passing through a dermatologist verification gate (see Part 3).
+- This is the track that must satisfy every requirement in Part 0.
+- Long-term target: broader disease coverage, multiple data sources (re-
+  introducing PAD-UFES-20, SCIN, Fitzpatrick17k as the pipeline matures),
+  full ABDM/FHIR integration, CDSCO SaMD registration before clinical launch.
+
+
+================================================================================
+PART 2 — TECHNOLOGY STACK
+================================================================================
+All open source. Python 3.11 (training), FastAPI, PyTorch 2.x, OpenCV,
+PyArrow, Apache Parquet, MinIO, MongoDB 7, Redis, Celery, Docker, CUDA 12.1.
+Swin Transformer (Swin-T) backbone. SAM ViT-B for segmentation (upgraded from
+the originally planned U-Net+VGG16 — SAM's zero-shot prompted segmentation
+outperforms a custom-trained U-Net without requiring segmentation-mask
+training data, which SkinTel does not have in quantity).
+
+
+================================================================================
+PART 3 — MODULE 1: DATA BEDROCK
+================================================================================
+Purpose: build and maintain the training lakehouse, all patient databases,
+and the clinical knowledge base. Front door — check first, store only what
+passes.
+
+Brick 1.1 — Training Lakehouse
+  Apache Parquet for training records, MinIO as S3-compatible object store,
+  PyArrow for ETL. TRACK A: DermaCon-IN only (5,450 images, 15-disease
+  filtered subset). TRACK B: reintroduces PAD-UFES-20, SCIN, Fitzpatrick17k
+  as coverage grows. All records version-tagged and source-labelled.
+  User-submitted patient data NEVER enters this store directly (see Brick 1.7).
+
+Brick 1.2 — ETL Ingestor
+  PyArrow pipeline. Cleans, normalises, deduplicates. Maps disease names to
+  ICD-11 codes. Train/val/test split assignments and augmentation flags
+  stored per record. For Track A, DermaCon-IN's own native train/test split
+  is used directly rather than re-deriving one, where its coverage of the
+  15 chosen diseases is sufficient.
+
+Brick 1.3 — Symptom Schema
+  Full symptom instrument per submission: itch severity, pain/burning,
+  duration, onset pattern, BODY DISTRIBUTION/BODY PART (see new Brick 2.6
+  below for image-assisted body-part detection), triggers, episode history,
+  family history. Fitzpatrick scale (I-VI) and Monk Skin Tone scale (10-tone)
+  recorded as active bias-mitigation signals. Missing values always recorded
+  explicitly with a reason code.
+  UPDATED: patient details and body_part are now MANDATORY fields for every
+  submission (previously body_part was a nice-to-have tap-select; now
+  required, and cross-checked against the wide-angle image — see Brick 2.6).
+
+Brick 1.4 — Clinical Knowledge Base (MongoDB)
+  Three sub-collections:
+    - ICD-11 Disease Definitions: canonical disease record — code, name,
+      category (systemic/local/infectious/malignant), description.
+    - Symptom Rulebook: one document per disease — expected symptom profile,
+      confirmation thresholds, per-symptom weights.
+    - Blood Marker Rulebook: one document per systemic disease — relevant
+      markers, reference ranges, elevation/suppression meaning. Populated
+      for systemic conditions only.
+  TRACK A SCOPE: only the 15 chosen diseases need rulebook entries initially
+  — a small, achievable task compared to the original 102-disease coverage
+  goal.
+
+Brick 1.5 — Patient Submission Collection (MongoDB, core operational DB)
+  Every patient submission = one permanent, append-only record. Stores:
+    - patient_id (ABHA ID as primary identifier)
+    - submission_id (unique per submission)
+    - submission_number (the "nth" submission for this patient — tracks
+      returning patients and supports longitudinal comparison, see ABCDE
+      "Evolution" note below)
+    - image paths (close-up + wide-angle, from Module 2's pipeline)
+    - full preprocessing details (bounding box, hair removal tier)
+    - all symptom responses (mandatory fields per Brick 1.3)
+    - detected/confirmed body_part (see Brick 2.6)
+    - Stage 1 + Stage 2 image predictions with confidence + systemic flag
+    - symptom confirmation signal (per-symptom results)
+    - blood confirmation reference OR explicit skip reason
+    - final fused confidence, broken down by component (image/symptom/blood)
+    - MC Dropout uncertainty estimate
+    - referral flag + reason
+    - Grad-CAM heatmap path
+    - prescription template reference (if generated)
+    - clinician review block (filled only after human verification)
+    - AES-256 encryption key reference
+  NOTHING is silently empty — absence always recorded with a stated reason.
+
+Brick 1.6 — Blood Confirmation Collection (MongoDB, separate from 1.5)
+  Populated only when the systemic gate triggers. Stores: submission_id
+  reference, disease checked, ICD-11 code, each marker name, patient value,
+  unit, reference range from rulebook, per-marker status, extraction source
+  (OCR-parsed or manual entry). Linked to Patient Submission Collection via
+  submission_id — never duplicated into it.
+
+Brick 1.7 — Verified Index Collection (MongoDB) — THE GROWTH GATE
+  Lightweight pointer index. No data duplication. One document per
+  clinician-verified submission. When a clinician confirms a diagnosis and
+  marks a submission verified, a POINTER to that submission_id is added
+  here. THIS IS THE SOLE GATEWAY between patient data and the training
+  lakehouse — only pointed-to submissions are eligible for retraining
+  consideration. This satisfies the Telemedicine Guidelines' human-oversight
+  requirement (Part 0.3) at the data-growth level, not just at the individual
+  diagnosis level.
+
+Brick 1.8 — Periodic Retraining Pipeline
+  Triggered when the Verified Index accumulates 500-1000 new verified
+  entries since the last training run. Reads the Verified Index, fetches
+  corresponding records from the Patient Submission Collection, combines
+  with the Training Lakehouse AT QUERY TIME — user data is never copied
+  permanently into the lakehouse. Fine-tunes Swin-T on the combined dataset.
+  Benchmarks the new model against the held-out validation set BEFORE
+  deployment. Version-tags the new model. Deployment proceeds ONLY if the
+  new model beats the previous model's benchmark. This process should be
+  documented as a formal Algorithm Change Protocol (Part 0.2) so future
+  model updates don't require full CDSCO re-licensing each cycle.
+  THIS IS HOW NEW DISEASES GET ADDED OVER TIME: once enough verified
+  submissions of a disease OUTSIDE the current 15-class output space
+  accumulate, that disease can graduate into the model's output space in
+  the next retraining cycle.
+
+--------------------------------------------------------------------------------
+Sub-module 1B — Submission Intake
+--------------------------------------------------------------------------------
+Brick 1B.1 — Submission Ingestor
+  User initiates from patient app or clinician portal. ABHA ID collected at
+  registration, linked to all subsequent submissions.
+
+Brick 1B.2 — Image Quality Gate
+  Stage 1 (live pre-capture): Laplacian variance, brightness, angle, oval
+  alignment checked in real time; capture button activates only when all
+  pass. Stage 2 (post-capture): re-evaluated on the actual captured frame;
+  user prompted to retake if it fails (catches motion blur at tap moment).
+
+Brick 1B.3 — Raw Image Storage
+  Quality-passed image stored into Patient Submission Collection with MinIO
+  path reference. Original preserved permanently, never modified.
+
+Brick 1B.4 — Symptom Entry
+  Accepted only after image passes quality gate. One question at a time,
+  plain language. Itch/pain as visual sliders, duration as weeks, other
+  fields as tap-to-select. Body part now mandatory (see Brick 2.6).
+  Target completion under 90 seconds.
+
+Brick 1B.5 — Blood Report Entry
+  Only collected when the systemic gate triggers. PDF/photo upload or manual
+  entry. OCR extraction validated against the Blood Marker Rulebook. Manual
+  entry always available as fallback.
+
+Brick 1B.6 — Submission ID Generation
+  Unique submission_id generated after image passes quality gate. Links all
+  downstream records. All absent fields recorded explicitly with reason
+  codes.
+
+
+================================================================================
+PART 4 — MODULE 2: THE GATEWAY (PREPROCESSING)
+================================================================================
+Purpose: clean and standardise every incoming smartphone image before it
+reaches the model. Pipeline order: hair removal -> colour normalisation ->
+lesion segmentation -> lesion crop/resize -> shape feature extraction ->
+NEW: body-region detection (wide-angle stream).
+
+Brick 2.1 — Hair Removal
+  Dual-morphology classical approach (blackhat for dark hair, tophat for
+  white/grey hair), YCrCb skin mask, geometry filter against false positives.
+  Coverage-tiered inpainting (low/medium via Telea, high skipped).
+  MobileHairNet — parallel research track, dual-path MobileNetV3
+  encoder-decoder trained on synthetic hair overlays — replaces the
+  classical approach once complete. Believed to be the first hair-removal
+  model trained specifically for smartphone skin images.
+
+Brick 2.2 — Colour Normalisation
+  Gray World white balance + gamma correction targeting brightness 160,
+  computed from skin pixels only (YCrCb mask). Runtime-only — training data
+  is fed raw so the model learns natural variation.
+
+Brick 2.3 — Lesion Segmentation
+  SAM ViT-B with centre-point prompt (close-up stream only — guided capture
+  centres the lesion reliably). GrabCut fallback if SAM weights are
+  unavailable or inference fails.
+
+Brick 2.4 — Lesion Crop and Resize
+  Segmentation runs on full-resolution image. Bounding box extracted with
+  padding, resized to 224x224 via INTER_LANCZOS4. Bounding box coordinates
+  stored referencing original image coordinates, for Grad-CAM use in
+  Module 6.
+
+Brick 2.5 — Shape Feature Vector (SFV)
+  Border irregularity, asymmetry index, fractal dimension, colour gradient —
+  computed geometrically from the segmentation mask. Forms a third,
+  lightweight stream into Module 5's fusion.
+
+Brick 2.6 — Body-Region Detection (NEW)
+  Uses the WIDE-ANGLE stream (already captured as part of the existing dual-
+  stream architecture) to detect or confirm the anatomical body region of
+  the submission, rather than relying solely on the patient's self-reported
+  tap-select body_part field.
+  RATIONALE: several diseases in the current 15-class set are strongly
+  region-specific — Candidal Intertrigo (skin folds/groin), Alopecia Areata
+  (scalp), Melasma (face), Herpes Zoster (dermatomal band, trunk/face).
+  A wide-angle-derived body-region signal both (a) cross-checks and
+  error-corrects the patient's self-reported body_part, and (b) becomes a
+  FOURTH confirmatory signal into Module 4/5, alongside image, symptoms,
+  and blood.
+  IMPLEMENTATION APPROACH: start with a lightweight classifier (or simple
+  pose/landmark heuristic) trained/fine-tuned on the wide-angle stream —
+  does not need full segmentation-level precision, only coarse body-region
+  classification (face / scalp / trunk / limb / skin-fold / groin, etc.).
+  OUTPUT: stored in the Patient Submission Collection alongside the
+  patient-reported body_part; a mismatch between the two is itself useful
+  signal (flag for clinician attention) rather than silently overwriting
+  either value.
+
+
+================================================================================
+PART 5 — MODULE 3: THE EYES (VISUAL INTELLIGENCE)
+================================================================================
+Purpose: extract visual features from the 224x224 lesion crop.
+
+Brick 3.1 — Backbone: Swin-T pretrained on ImageNet, fine-tuned on the
+  Track A / Track B dataset scope as defined in Part 1. Published research
+  on mobile-acquired skin images reports up to ~81% accuracy with Swin
+  Transformer, outperforming CNN baselines in that setting — the 15-disease
+  retraining is aimed at approaching this benchmark, up from the original
+  102-class baseline of 43.5%.
+
+Brick 3.2 — Training Efficiency: LayerOut-style stochastic block freezing,
+  benchmarked empirically (FREEZE_MODE knob — not auto-decided).
+
+Brick 3.3 — Classification Head: LayerNorm(768) -> Linear(512) -> GELU ->
+  Dropout(0.3) -> Linear(num_classes). num_classes = 15 for Track A; expands
+  in Track B as diseases graduate via Brick 1.8's retraining pipeline.
+
+Brick 3.4 — Skin Tone Bias Signals: Fitzpatrick scale + Monk Skin Tone scale,
+  used jointly during training and in ongoing bias audits (not just at
+  initial training — see Part 0.6).
+
+Brick 3.5 — Systemic Classification Flag: each predicted disease tagged
+  systemic/local/infectious/malignant from the Clinical Knowledge Base,
+  driving Module 4's conditional blood-request logic.
+
+Brick 3.6 — ABCDE Feature Alignment:
+  A (Asymmetry) — SFV asymmetry index, geometric, deterministic
+  B (Border irregularity) — SFV border/fractal metrics, geometric
+  C (Colour variation) — learned via Swin-T's self-attention on normalised
+    colour input; SFV colour-gradient partially captures this too
+  D (Diameter) — bounding box extent in original image coordinates
+  E (Evolution) — NOT capturable from a single image. Partially addressed
+    at the SYSTEM level via submission_number and the longitudinal patient
+    record: a returning patient's current and past submissions can be
+    compared by a clinician in the review queue, even though a single
+    inference pass cannot detect change over time on its own.
+
+
+================================================================================
+PART 6 — MODULE 4: THE CONTEXT (CLINICAL STREAM)
+================================================================================
+Purpose: generate a clinical confirmation signal from symptoms, body-region
+match, and conditionally from blood markers. Rule-based, not a neural
+network.
+
+Brick 4.1 — Symptom Confirmation: top-3 predicted diseases checked against
+  the Symptom Rulebook. Output: supporting / contradicting / neutral per
+  disease. Always present, never empty.
+
+Brick 4.2 — Systemic Gate: blood report requested when ANY of three
+  conditions are met — predicted disease tagged systemic; confidence below
+  75%; OR patient reports systemic red-flag symptoms (fatigue, joint pain,
+  fever, unexplained weight loss) regardless of image prediction. If none
+  are met, blood confirmation is stored as not-applicable with reason
+  disease-is-local — never silently skipped without a reason.
+
+Brick 4.3 — Blood Report Parsing and Confirmation: only when the systemic
+  gate triggers. Multiple-Experts OCR architecture for varied Indian lab
+  report formats (structured tabular, unstructured text, handwritten,
+  mixed-layout), gating network selects/combines highest-confidence
+  extraction. Validated against the Blood Marker Rulebook — only
+  disease-relevant markers checked. Insufficient-data flagged explicitly
+  rather than forcing a conclusion from partial evidence. Manual entry
+  always available.
+
+Brick 4.4 — Body-Region Confirmation (NEW): the body-region signal from
+  Module 2's Brick 2.6 is compared against the region typically associated
+  with the top predicted disease (e.g. does a Candidal Intertrigo prediction
+  actually correspond to a skin-fold body region?). Mismatch contributes a
+  contradicting signal into Module 5's fusion, same treatment as symptom
+  contradiction.
+
+
+================================================================================
+PART 7 — MODULE 5: THE BRAIN (MULTIMODAL FUSION)
+================================================================================
+Purpose: fuse all available signals into a single adjusted confidence and
+final prediction.
+
+Signals entering fusion (updated to FOUR, from the original three):
+  1. Image prediction — always present (Swin-T features, Stage 1 triage,
+     Stage 2 specific disease + ICD-11 code)
+  2. Symptom confirmation signal — always present
+  3. Body-region confirmation signal — always present (NEW)
+  4. Blood confirmation signal — present only when the systemic gate
+     triggers (supporting / contradicting / insufficient data / not
+     applicable)
+
+Cross-attention: image features as Queries, symptom/body-region/blood
+signals as Keys and Values. Learnable gated unit suppresses the blood
+signal when not applicable. Final confidence computed from all available
+signals; each component stored separately for full traceability (required
+both for clinical trust and for DPDPA's algorithmic-decision scrutiny,
+Part 0.1).
+
+Hierarchical diagnosis: Stage 1 (Benign/Inflammatory/Malignant), Stage 2
+(specific disease + ICD-11 code).
+
+
+================================================================================
+PART 8 — MODULE 6: STANDARDS, CLINICAL DEPLOYMENT, USER INTERFACE
+================================================================================
+Purpose: produce explainable, standards-compliant outputs and deliver them
+through a guided, accessible interface for patients and clinicians.
+
+ABHA Identity Layer: every submission stores the patient's ABHA ID as
+primary identifier. No ABHA creation within SkinTel — patients provide
+their existing ID at registration (per Part 0.4).
+
+DPDPA 2023 Compliance: per-user AES-256 encryption across all collections.
+Erasure request destroys the per-user key — records remain but become
+permanently unreadable (satisfies right-to-erasure, Part 0.1).
+
+6.1 — Explainability
+  Grad-CAM heatmap overlaid on the original full-resolution image, using
+  the stored bounding box. Colour-coded cool-to-warm attention overlay.
+  Monte Carlo Dropout (50 inference passes with dropout active) for
+  calibrated uncertainty — communicated in plain language when high, not
+  just as a raw percentage.
+
+6.2 — Clinical Standards
+  FHIR R4 (DiagnosticReport, ServiceRequest resources), LOINC (lab
+  observations), SNOMED-CT (findings), ICD-11 (diagnoses) — per Part 0.5.
+  ABHA Care Context Push: full assessment serialized as FHIR R4 bundle,
+  pushed via ABDM's Health Information Provider gateway through the
+  Consent Manager flow (Part 0.4) — requires active HIP registration,
+  Phase 2 deployment.
+  Suggested Prescription Template: generated ONLY when confidence is above
+  75% AND the clinician has confirmed the diagnosis — never presented as a
+  final prescription (per Telemedicine Guidelines, Part 0.3). Clinician
+  reviews and authorises; stored as FHIR ServiceRequest.
+  Referral Letter: auto-generated when referral flag triggers. Contains
+  ICD-11 code, confidence, Grad-CAM image, symptom + blood summaries.
+
+6.3 — Referral and Queue Logic
+  Referral triggered when: final confidence below 75%; Stage 1 triage
+  returns Malignant regardless of confidence; OR symptom/body-region
+  confirmation contradicts image prediction. Low-confidence and Malignant
+  predictions route to clinician review queue. High-confidence benign
+  predictions go to the periodic training sample pool only (still requiring
+  Verified Index confirmation before use, per Brick 1.7).
+
+6.4 — Real-Time Inference Architecture
+  All inference server-side. Full pipeline executes asynchronously via
+  Celery/Redis. Target latency under 30 seconds on GPU. Requires active
+  internet connection (by design — full clinical-grade processing runs
+  server-side for every submission, not on-device).
+
+6.5 — Patient Interface
+  Camera Guidance Screen: reference oval overlay (10-15cm distance
+  standard), brightness indicator, sharpness indicator (Laplacian variance),
+  angle indicator (DeviceOrientation API) — all must turn green before
+  capture activates.
+  Symptom Questionnaire Screen: one question at a time, plain language,
+  visual sliders for itch/pain, tap-to-select for the rest. BODY PART
+  SELECTION NOW MANDATORY, cross-checked against Module 2's Brick 2.6
+  body-region detection.
+  Waiting Screen: progress indicator; ABHA ID collection here if not yet
+  provided; blood report upload prompt here if systemic gate triggers.
+  Results Screen: plain-language condition name, confidence bar, Grad-CAM
+  overlay with explanation, symptom match tick/cross summary, blood summary
+  if applicable, one clear recommended action, referral letter if
+  triggered.
+  Blood Report Upload Screen: only shown when systemic gate triggers;
+  plain-language explanation of why it's being asked; skip always available
+  and never penalised.
+
+6.6 — Clinician Interface
+  Submission Review Queue: routed low-confidence/Malignant/contradiction
+  cases, with patient ID, timestamp, triage result, confidence, and routing
+  reason.
+  Detailed Case View: full Grad-CAM at full resolution, per-component
+  confidence breakdown (image/symptom/body-region/blood), per-symptom and
+  per-marker results, SFV values shown numerically, LONGITUDINAL VIEW of
+  this patient's past submissions (addresses ABCDE "Evolution" at the
+  review layer, Brick 3.6).
+  Diagnosis Confirmation Panel: ICD-11 searchable dropdown, agree/disagree
+  with AI, free-text notes, mark-as-verified action — THIS IS WHAT WRITES
+  TO THE VERIFIED INDEX COLLECTION (Brick 1.7), the sole gateway to model
+  growth.
+  Prescription Template Panel, Referral Letter Panel, FHIR Export Panel —
+  as described in Part 0.5/6.2.
+  Analytics Dashboard: condition distribution, confidence distribution,
+  referral rate, SKIN TONE DISTRIBUTION for ongoing bias monitoring (Part
+  0.6) — no individual patient data exposed in aggregate views.
+
+
+================================================================================
+PART 9 — DATABASE ARCHITECTURE SUMMARY
+================================================================================
+Three distinct storage systems, not interchangeable:
+
+1. Training Lakehouse (Apache Parquet + MinIO)
+   Research data only. Track A/B datasets, ICD-11 labels, Fitzpatrick/Monk
+   scale, bounding boxes, hair-removal tier, augmentation flags, split
+   assignments, source tags. User-submitted patient data NEVER enters this
+   directly — only via the Verified Index gateway (Brick 1.7).
+
+2. MongoDB (all patient and clinical data)
+   a. Patient Submission Collection — core operational, append-only
+   b. Blood Confirmation Collection — separate, linked by submission_id
+   c. Verified Index Collection — lightweight pointer-only growth gate
+   d. Clinical Knowledge Base — ICD-11 Definitions, Symptom Rulebook,
+      Blood Marker Rulebook
+
+3. Redis — Celery task queue state only. Ephemeral, no patient data
+   persisted here.
+
+
+================================================================================
+PART 10 — IMPLEMENTATION SEQUENCE
+================================================================================
+Module 1 — Track A: DermaCon-IN 15-disease bedrock. Track B: MongoDB
+  collections (Patient Submission, Blood Confirmation, Verified Index) built
+  out with ABHA ID as primary identifier field.
+Module 2 — Hair removal + colour normalisation implemented. Segmentation
+  (SAM) and SFV extraction implemented and tested (TEST-001 dual-stream
+  pass confirmed). NEW: Brick 2.6 body-region detection to be added.
+  MobileHairNet parallel research track continues independently.
+Module 3 — Track A: retrain Swin-T on the 15-disease DermaCon-IN subset
+  (Kaggle GPU). Track B: systemic classification flag, LayerOut benchmark,
+  incremental class-expansion support for future retraining cycles.
+Module 4 — Build Symptom Rulebook + Blood Marker Rulebook for the 15
+  diseases (small, achievable scope vs. the original 102-disease coverage
+  goal). Implement systemic gate (already largely built) + body-region
+  confirmation (Brick 4.4, new).
+Module 5 — Cross-attention fusion extended to four signals (image, symptom,
+  body-region, blood), gated unit, hierarchical classifier.
+Module 6 — Grad-CAM, MC Dropout, FHIR R4, ABHA Care Context push (timed
+  against DPDP Rules Phase II / ABDM Consent Manager rollout, ~Nov 2026),
+  prescription template generator, clinician dashboard, patient interface
+  with mandatory body-part collection.
+
+REGULATORY MILESTONES TO TRACK ALONGSIDE DEVELOPMENT:
+  - DPDP Rules Phase II (~Nov 2026): Consent Manager registration required
+  - DPDP Rules Phase III (~May 2027): full data fiduciary obligations
+  - CDSCO SaMD Class C pathway: required before any clinical deployment
+    involving malignant-lesion screening (Sugam portal registration,
+    ISO 13485 QMS, IEC 62304 software lifecycle documentation)
+  - "Significant Data Fiduciary" designation criteria for healthcare: not
+    yet notified as of mid-2026 — monitor for updates, as SkinTel may be
+    designated once it reaches meaningful patient volume
+
+
+================================================================================
+PART 11 — NOVEL CONTRIBUTIONS (FOR CV / PUBLICATION FRAMING)
+================================================================================
+- Focused, differentiated 15-disease training set built from real Indian
+  clinical camera images (DermaCon-IN), deliberately scoped to prove
+  disease-pair differentiation before scaling to a broad label space —
+  a documented, evidence-based methodology choice, not an ad hoc dataset
+  pick.
+- Conditional blood integration with three-condition safety-net escalation.
+- Disease-specific MongoDB rulebook for symptom/marker cross-checking.
+- Wide-angle-stream body-region detection as a fourth fusion signal,
+  cross-validating patient-reported body location against image evidence.
+- Human-in-the-loop growth architecture (Verified Index -> periodic
+  retraining) designed explicitly to satisfy India's Telemedicine Practice
+  Guidelines requirement that AI function only as clinical decision support
+  under RMP supervision — compliance and system architecture are the same
+  design, not bolted together after the fact.
+- Bias-aware training and ongoing monitoring using Fitzpatrick + Monk Skin
+  Tone scales specific to Indian skin tone representation.
+- MobileHairNet — believed to be the first hair-removal model trained
+  specifically for smartphone-captured skin images (parallel research
+  track).

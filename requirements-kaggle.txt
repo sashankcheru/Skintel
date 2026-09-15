@@ -1,0 +1,9 @@
+# Kaggle already provides: torch, torchvision, pandas, numpy, pyarrow,
+# scikit-learn, opencv, Pillow, matplotlib, tqdm, pyyaml
+# Only install what Kaggle does NOT already have:
+
+timm==1.0.3
+einops==0.7.0
+albumentations==1.3.1
+grad-cam==1.4.8
+scikit-image==0.22.0

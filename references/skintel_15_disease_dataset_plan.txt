@@ -1,0 +1,185 @@
+SKINTEL — FOCUSED 15-DISEASE DATASET PLAN
+Source: DermaCon-IN (5,450 real clinical images, South Indian outpatient clinics)
+All diseases below are confirmed present in DermaCon-IN's metadata.csv (245 raw labels).
+================================================================================
+
+PAIR 1: PSORIASIS vs ECZEMA
+--------------------------------------------------------------------------------
+Psoriasis (159 images)
+  Symptoms: Moderate itching, thick silvery scaling, nail pitting, joint pain in
+            ~30% of cases (psoriatic arthritis), chronic evolution
+  Blood:    Mildly elevated CRP/ESR in longstanding/severe disease;
+            elevated glucose correlation (metabolic syndrome link)
+
+Eczema / Atopic Dermatitis (156 images)
+  Symptoms: Severe itching, fine scaling, no nail involvement, personal/family
+            history of asthma or allergic rhinitis, chronic/relapsing evolution
+  Blood:    Elevated eosinophils; elevated IgE (not in current 8-field schema —
+            recommended addition)
+
+Differentiator: Scale texture (thick/silvery vs fine), nail pitting presence,
+                atopic history
+
+
+PAIR 2: TINEA CORPORIS vs CANDIDAL INTERTRIGO
+--------------------------------------------------------------------------------
+Tinea Corporis (323 images)
+  Symptoms: Moderate itching, CENTRAL CLEARING with active scaly ring border,
+            rapid outward spread
+  Blood:    Normal (status: "normal" in blood_logic) — superficial fungal,
+            no systemic marker
+
+Candidal Intertrigo (112 images)
+  Symptoms: Moderate-severe itching/burning, SATELLITE LESIONS beyond main
+            patch, occurs in skin folds (groin, under breasts), macerated/
+            moist appearance
+  Blood:    Normal in healthy patients; ELEVATED GLUCOSE if patient is
+            diabetic (candida thrives in high-sugar environments — clinically
+            important flag)
+
+Differentiator: Central clearing (tinea) vs satellite lesions (candida);
+                skin-fold location; diabetic status
+
+
+PAIR 3: URTICARIA vs PRURITIC URTICARIAL PAPULES (PUP / PUPPP)
+--------------------------------------------------------------------------------
+Urticaria (52 images)
+  Symptoms: Severe itching, individual wheals RESOLVE WITHIN 24 HOURS and
+            migrate location, rapid/episodic evolution
+  Blood:    Usually normal; elevated eosinophils if allergic trigger; check
+            thyroid antibodies if chronic/autoimmune urticaria suspected
+
+PUP / PUPPP (48 images)
+  Symptoms: Severe itching, lesions FIXED IN PLACE (do not migrate), classically
+            starts in abdominal striae, PERIUMBILICAL SPARING, only occurs in
+            pregnant patients (typically third trimester)
+  Blood:    Usually normal; occasionally mild elevated CRP; confirmed cases
+            show elevated IgE. Must rule out cholestasis of pregnancy (bile
+            acids — not in current schema, flagged for future addition given
+            pregnancy-specific risk)
+
+Differentiator: Wheal duration (<24h vs fixed), periumbilical sparing,
+                pregnancy status
+
+
+PAIR 4: VITILIGO vs PITYRIASIS ALBA
+--------------------------------------------------------------------------------
+Vitiligo (601 images)
+  Symptoms: No itching/pain typically, COMPLETELY SMOOTH sharply demarcated
+            depigmented patches, chronic/progressive, often symmetric
+  Blood:    Autoimmune association — thyroid function (TSH) commonly checked
+            in real practice (not in current schema); otherwise normal
+
+Pityriasis Alba (27 images)
+  Symptoms: Mild itching possible, FINE SCALING, ill-defined/fuzzy borders,
+            common in children, often follows sun exposure, self-resolving
+            over months
+  Blood:    Normal — mild eczematous variant, no systemic marker expected
+
+Differentiator: Smooth/sharp borders + no scale (vitiligo) vs fine scale +
+                fuzzy borders (pityriasis alba); age group; self-resolution
+
+
+PAIR 5: BASAL CELL CARCINOMA vs NEVOCYTIC NEVUS
+--------------------------------------------------------------------------------
+Basal Cell Carcinoma (10 images — LOW COUNT, flagged limitation)
+  Symptoms: Usually painless, occasional bleeding/crusting, PEARLY/TRANSLUCENT
+            border, visible telangiectasia (tiny blood vessels), slow growth
+            over months-years
+  Blood:    No reliable blood marker at primary lesion stage — pure SFV/
+            geometry differential
+
+Nevocytic Nevus (17 images — LOW COUNT, flagged limitation)
+  Symptoms: No pain, no bleeding, stable in size/color for years — ANY RECENT
+            CHANGE is the red flag separating it from benign
+  Blood:    No blood marker relevance
+
+Differentiator: Border quality, evolution over time, SFV geometry features
+                (border irregularity, asymmetry, color gradient) matter far
+                more than any lab value for this pair
+NOTE: Both classes have low image counts in DermaCon-IN. Consider supplementing
+with dermoscopic sources (HAM10000/ISIC) with explicit documentation of the
+resulting domain gap (dermoscopic vs clinical camera images).
+
+
+DISTINCT DISEASE 1: SCABIES (183 images)
+--------------------------------------------------------------------------------
+  Symptoms: Severe itching WORSE AT NIGHT, visible burrows in finger webs/
+            wrists, household contacts often also affected (contagion pattern)
+  Blood:    ELEVATED EOSINOPHILS — parasitic/mite immune reaction, one of the
+            strongest differentiators in this entire dataset
+
+
+DISTINCT DISEASE 2: ACNE (181 images)
+--------------------------------------------------------------------------------
+  Symptoms: Mild-moderate pain/tenderness in inflammatory lesions, comedones
+            (blackheads/whiteheads), papules/pustules, chronic with flares
+  Blood:    Normal in most cases; hormonal panel (testosterone/androgens)
+            relevant in adult-onset/PCOS-associated acne — not in current
+            8-field schema
+
+
+DISTINCT DISEASE 3: ALOPECIA AREATA (83 images)
+--------------------------------------------------------------------------------
+  Symptoms: No pain typically (occasional mild tingling before patch appears),
+            sudden patchy hair loss, "EXCLAMATION MARK" hairs at patch edges,
+            autoimmune association
+  Blood:    Autoimmune — thyroid function (TSH) and ANA sometimes checked in
+            practice; not in current 8-field schema
+
+
+DISTINCT DISEASE 4: MELASMA (80 images)
+--------------------------------------------------------------------------------
+  Symptoms: No itching/pain, symmetric brown/gray-brown patches on face
+            (cheeks, forehead, upper lip), strongly linked to pregnancy,
+            hormonal contraceptives, sun exposure
+  Blood:    No standard blood marker; hormonal correlation (estrogen)
+            relevant but not lab-testable in a simple panel
+
+
+DISTINCT DISEASE 5: HERPES ZOSTER / SHINGLES (33 images)
+--------------------------------------------------------------------------------
+  Symptoms: SIGNIFICANT PAIN/BURNING (often before rash appears), vesicular
+            rash in a STRICT DERMATOMAL BAND (follows one nerve root, does
+            not cross midline), can have fever/malaise
+  Blood:    Normal CBC typically; elevated CRP possible during active
+            outbreak; viral (varicella-zoster reactivation), not bacterial
+
+
+================================================================================
+KEY INSIGHT FOR MODULE 4 / MODULE 5 FUSION DESIGN
+================================================================================
+Only 3 of these 15 diseases have a genuinely diagnostic blood marker within
+the CURRENT 8-field schema:
+  - Scabies              -> elevated eosinophils
+  - Eczema               -> elevated eosinophils
+  - Candidal Intertrigo   -> elevated glucose (conditional, if diabetic)
+
+Everything else in this set relies almost entirely on SYMPTOM PATTERN and
+VISUAL/SFV GEOMETRY, not blood chemistry. This means:
+  - Module 5's fusion weighting should NOT lean heavily on blood markers for
+    this specific disease set
+  - Priority should be: Module 3 visual confidence + Module 4 symptom-pattern
+    matching (itch timing, border clearing pattern, lesion duration/evolution)
+  - Blood gate (Module 4's check_systemic_gate) will trigger less often for
+    this focused set than it did across the original 102-class label space
+
+RECOMMENDED SCHEMA ADDITIONS (not currently in the 8 blood fields, but appear
+repeatedly across this disease set):
+  - IgE           (relevant to: Eczema, PUP/PUPPP)
+  - TSH           (relevant to: Vitiligo, Alopecia Areata)
+  - ANA           (relevant to: Alopecia Areata, autoimmune workups generally)
+
+
+================================================================================
+DATA SOURCE NOTES
+================================================================================
+- All 15 diseases confirmed present via direct query against DermaCon-IN's
+  own metadata.csv (245 total raw disease labels, 5,450 total images)
+- All images are real clinical/camera photographs (not dermoscopic), from
+  South Indian outpatient clinics — consistent with SkinTel's target
+  deployment population and existing Module 2 capture pipeline design
+- Pair 5 (BCC vs Nevocytic Nevus) is the one weak spot: only 10 and 17 images
+  respectively. Documented above as a known limitation.
+- Counts pulled directly from: data/processed/skintel_bedrock.parquet,
+  filtered to source_dataset == "dermaconin"
