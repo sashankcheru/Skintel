@@ -1,72 +1,167 @@
 # SkinTel
 
-## Vision
-SkinTel aims to revolutionize the skincare industry by providing personalized skincare solutions through advanced AI and machine learning technologies. Our mission is to empower individuals to make informed decisions about their skincare routines based on their unique skin types and conditions.
+A multimodal AI-powered dermatological risk-screening system, built as a
+research/hackathon project under Team Mantrana Healthcare's inSAIghts
+initiative. SkinTel combines skin lesion images, patient-reported symptoms,
+and blood marker data to screen for dermatological conditions — designed
+around real smartphone photo capture, not dermoscopic imaging, with a focus
+on usability for rural/underserved populations in India.
+
+**This is a clinical decision-support research tool, not a diagnostic
+device.** SkinTel is designed to function as an assistive layer for
+registered medical practitioners, consistent with India's Telemedicine
+Practice Guidelines (2020), which do not permit AI systems to independently
+diagnose or prescribe.
 
 ## Architecture
-SkinTel is built on a microservices architecture, allowing for flexibility and scalability. Each module is designed to handle specific functionalities, ensuring maintainability and ease of deployment.
 
-## Key Features
-- **Personalized Recommendations:** AI-driven recommendations tailored to individual skin profiles.
-- **User-Friendly Interface:** An intuitive interface that enhances user experience.
-- **Real-Time Data Analysis:** Analyze user inputs and skin assessments to provide immediate feedback.
-- **Community Insights:** Share and receive advice from a community of skincare enthusiasts.
+Six-module pipeline:
 
-## Technical Stack
-- **Frontend:** React.js, Redux
-- **Backend:** Node.js, Express.js
-- **Database:** MongoDB
-- **AI/ML Frameworks:** TensorFlow, Scikit-learn
-- **Cloud Services:** AWS, Docker for containerization
+1. **Data Bedrock** — training data lakehouse (Parquet + MinIO), MongoDB
+   clinical knowledge base, patient submission storage
+2. **Gateway** — dual-stream (close-up + wide-angle) image preprocessing:
+   quality gating, hair removal, color normalization, SAM-based lesion
+   segmentation, shape feature extraction (ABCDE criteria)
+3. **Visual Intelligence** — Swin Transformer (Swin-T) image classifier
+4. **Clinical Context** — rule-based symptom confirmation and conditional
+   blood-marker gating
+5. **Multimodal Fusion** — combines image, symptom, and blood signals into
+   a final risk assessment *(in development)*
+6. **Standards & UI** — explainability (Grad-CAM), FHIR/ICD-11 output,
+   patient and clinician interfaces *(in development)*
 
-## Modules
-1. **User Management Module:** Handle user registration, profiles, and authentication.
-2. **Skin Analysis Module:** Analyze skin type and conditions through user inputs and AI algorithms.
-3. **Recommendation Module:** Generate skincare product recommendations based on analyses.
-4. **Community Module:** Facilitate interaction among users for sharing insights and advice.
+## Current Status
 
-## Installation
-To get started with SkinTel, follow these steps:
+| Module | Status |
+|---|---|
+| 1 — Data Bedrock | Complete |
+| 2 — Gateway | Complete |
+| 3 — Visual Intelligence | Baseline trained |
+| 4 — Clinical Context | Rule engine built |
+| 5 — Multimodal Fusion | Not started |
+| 6 — Standards & UI | Not started |
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/sashankcheru/Skintel.git
-   ```
+**Module 3 baseline:** Swin-T fine-tuned on a real, file-verified subset of
+4 public dermatology datasets (Fitzpatrick17k, PAD-UFES-20, SCIN,
+DermaCon-IN), 102 effective classes, 14,448 images — 43.5% test accuracy,
+44.78% macro-F1. A focused retraining effort on 15 well-differentiated
+diseases (5 look-alike pairs + 5 visually distinct conditions), sourced
+entirely from DermaCon-IN's real Indian clinical images, is in progress to
+improve on this baseline — see `references/skintel_15_disease_dataset_plan.txt`.
 
-2. Navigate to the directory:
-   ```bash
-   cd Skintel
-   ```
+## Tech Stack
 
-3. Install the dependencies:
-   ```bash
-   npm install
-   ```
+- **Backend:** FastAPI, Celery, Redis
+- **ML:** PyTorch, Swin Transformer (`timm`), Segment Anything Model (SAM)
+- **Data:** MongoDB (clinical knowledge base + patient records), MinIO
+  (object storage), Apache Parquet / PyArrow (training lakehouse)
+- **Infra:** Docker, Docker Compose, NVIDIA Container Toolkit (GPU passthrough)
 
-4. Set up your environment variables as specified in `.env.example`.
+## Datasets
 
-5. Start the application:
-   ```bash
-   npm start
-   ```
+**Current focus:** [DermaCon-IN](https://arxiv.org/abs/2508.03619) — a
+NeurIPS 2025 dataset of 5,450 real clinical images from South Indian
+outpatient clinics, 245 disease labels. All active training now uses a
+focused 15-disease subset of this dataset (5 look-alike pairs + 5 visually
+distinct conditions) — see
+`references/skintel_15_disease_dataset_plan.txt`.
 
-## Usage
-After installation, you can access the application via `http://localhost:3000`. Follow the on-screen instructions to create your profile and begin your skincare journey.
+**Original baseline (102-class, 4-dataset):** the initial Module 3 baseline
+(43.5% accuracy / 44.78% macro-F1) was trained across
+[Fitzpatrick17k](https://github.com/mattgroh/fitzpatrick17k),
+[PAD-UFES-20](https://data.mendeley.com/datasets/zr7vgbcyr2/1),
+[SCIN](https://github.com/google-research-datasets/scin), and DermaCon-IN
+combined. That combined set was heavily class-imbalanced (128 collapsed
+labels, many near the minimum-sample threshold), which capped achievable
+accuracy regardless of architecture choices. The switch to a focused,
+single-source, class-balanced 15-disease set is a deliberate experiment to
+isolate and demonstrate that the underlying model architecture performs
+substantially better once the class-imbalance problem is removed — not an
+abandonment of the original data.
 
-## Contribution Guidelines
-We welcome contributions from everyone! To contribute to SkinTel:
+## Setup
 
-1. Fork the repository.
-2. Create a new feature branch:
-   ```bash
-   git checkout -b feature/YourFeature
-   ```
-3. Make your changes and commit them:
-   ```bash
-   git commit -m "Add your message"
-   ```
-4. Push to your fork:
-   ```bash
-   git push origin feature/YourFeature
-   ```
-5. Create a pull request detailing your changes.
+### Prerequisites
+- NVIDIA GPU + driver (CUDA 12.1-compatible)
+- Docker + Docker Compose + NVIDIA Container Toolkit
+- Python 3.11 (via [pyenv](https://github.com/pyenv/pyenv) recommended, since
+  `torch==2.5.1+cu121` does not ship GPU wheels for newer Python versions)
+
+### Local backend
+
+```bash
+git clone https://github.com/sashankcheru/Skintel.git
+cd Skintel
+
+# Python environment (training/inference dependencies)
+pyenv install 3.11.9
+~/.pyenv/versions/3.11.9/bin/python3.11 -m venv .venv311
+source .venv311/bin/activate
+pip install -r requirements.txt
+
+# Environment variables
+cp .env.example .env   # fill in your own values
+
+# Full service stack
+./docker-setup.sh      # interactive menu — choose "Start all services"
+```
+
+Verify:
+```bash
+curl http://localhost:8000/health
+```
+
+### Training on Kaggle
+
+Model training (Module 3) is designed to run on Kaggle's free GPU tier
+rather than locally, given typical local hardware/network constraints:
+
+```python
+!git clone https://github.com/sashankcheru/Skintel.git
+%cd Skintel
+!pip install -r requirements-kaggle.txt -q
+```
+
+`requirements-kaggle.txt` installs only the packages Kaggle's environment
+doesn't already provide (Kaggle ships PyTorch + CUDA pre-installed and
+GPU-matched — do not install `torch` from `requirements.txt` on Kaggle).
+
+## Project Structure
+
+```
+modules/
+  module1_bedrock/     # Data lakehouse, MongoDB clients, ETL, seeding
+  module2_gateway/      # Image preprocessing: quality gate, hair removal,
+                         # segmentation (SAM), color normalization
+  module3_vision/       # Swin-T dataset, model, training, evaluation
+  module4_context/      # Symptom + blood marker rule engine
+  module5_brain/         # Multimodal fusion (in development)
+  module6_standards/     # Explainability, FHIR output, UI (in development)
+references/             # Roadmap, dataset planning documents
+```
+
+## Regulatory & Privacy Considerations
+
+Any production deployment of SkinTel in India must account for:
+- **DPDPA 2023** — health data is sensitive personal data requiring
+  explicit consent, data minimization, and a documented right-to-erasure
+  mechanism
+- **CDSCO Medical Device Software (SaMD) guidance** — AI-based diagnostic
+  software, particularly for malignant lesion screening, is subject to
+  risk-based classification (up to Class C) under the Medical Devices
+  Rules, 2017
+- **Telemedicine Practice Guidelines, 2020** — AI may only function as
+  clinical decision support under a registered medical practitioner's
+  supervision, never as an independent diagnostic authority
+
+See `references/SkinTel_Roadmap_Updated.txt` for the full compliance
+discussion and production architecture plan.
+
+## License
+
+Apache-2.0 — see `LICENSE`.
+
+## Acknowledgements
+
+Developed under Team Mantrana Healthcare's inSAIghts research initiative,
+Sri Sathya Sai Institute of Higher Learning.
