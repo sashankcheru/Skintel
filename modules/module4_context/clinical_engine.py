@@ -16,20 +16,18 @@ asking for more info rather than silently assuming "not systemic."
 Change SYSTEMIC_UNKNOWN_DEFAULT below if you want the opposite default.
 """
 
-import asyncio
-import os
-from motor.motor_asyncio import AsyncIOMotorClient
+
 
 SYSTEMIC_UNKNOWN_DEFAULT = True  # trigger gate when systemic status is unknown
 CONFIDENCE_THRESHOLD = 0.75
 RED_FLAG_FIELDS = ["fatigue", "joint_pain", "fever", "weight_loss"]
 
 
+from modules.module1_bedrock.db_client import get_db
+
 async def fetch_rule(disease_name: str) -> dict | None:
-    client = AsyncIOMotorClient(os.getenv("MONGODB_URL"), serverSelectionTimeoutMS=5000)
-    coll = client[os.getenv("MONGODB_DB_NAME")]["medical_knowledge_base"]
-    rule = await coll.find_one({"disease": disease_name})
-    client.close()
+    db = await get_db()
+    rule = await db["medical_knowledge_base"].find_one({"disease": disease_name})
     return rule
 
 

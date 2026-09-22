@@ -3,16 +3,16 @@ Module 2 — Brick 2.5  |  routes.py
 FastAPI router — Runtime image preprocessing endpoints
 
 Endpoints:
-  GET  /api/v1/gateway/health    Service health check
-  POST /api/v1/gateway/process   Dual stream upload — close-up + wide-angle
+  GET  /api/v1/gateway/health          Service health check
+  POST /api/v1/gateway/process         Dual stream upload — dispatches to Celery, returns task_id
+  GET  /api/v1/gateway/task/{task_id}  Poll processing status
 """
 
-import cv2
-import numpy as np
+import base64
 from fastapi import APIRouter, File, UploadFile, HTTPException
 from loguru import logger
 
-from modules.module2_gateway.pipeline import process_dual_stream
+from modules.module2_gateway.tasks import run_dual_stream_task
 
 router = APIRouter()
 
@@ -22,68 +22,45 @@ async def gateway_health():
     return {"status": "ok", "module": "module2_gateway"}
 
 
-@router.post("/process")
+@router.post("/process", status_code=202)
 async def process_submission(
     submission_id:   str,
     image_closeup:   UploadFile = File(...),
     image_wideangle: UploadFile = File(...),
 ):
     """
-    Processes both streams for one patient submission.
-
-    close-up   → quality gate + colour norm + SAM SFV + resize 224×224
-    wide-angle → quality gate + colour norm + resize 224×224
-
-    Returns quality status, SFV values (close-up), processed MinIO paths.
-    If quality_passed=False for a stream, the app should prompt the patient
-    to retake that image.
+    Accepts both streams, dispatches processing to the Celery GPU worker,
+    and returns immediately with a task_id — does NOT block the API.
+    Poll GET /api/v1/gateway/task/{task_id} for the result.
     """
-    # Decode close-up
     closeup_bytes = await image_closeup.read()
-    closeup_arr   = np.frombuffer(closeup_bytes, np.uint8)
-    closeup_bgr   = cv2.imdecode(closeup_arr, cv2.IMREAD_COLOR)
-    if closeup_bgr is None:
-        raise HTTPException(status_code=400, detail="Could not decode close-up image")
-
-    # Decode wide-angle
     wideangle_bytes = await image_wideangle.read()
-    wideangle_arr   = np.frombuffer(wideangle_bytes, np.uint8)
-    wideangle_bgr   = cv2.imdecode(wideangle_arr, cv2.IMREAD_COLOR)
-    if wideangle_bgr is None:
-        raise HTTPException(status_code=400, detail="Could not decode wide-angle image")
 
-    try:
-        result = process_dual_stream(submission_id, closeup_bgr, wideangle_bgr)
-    except Exception as exc:
-        logger.error(f"process_dual_stream failed: {exc}")
-        raise HTTPException(status_code=500, detail=str(exc))
+    if not closeup_bytes or not wideangle_bytes:
+        raise HTTPException(status_code=400, detail="One or both images are empty")
 
-    cu = result.closeup
-    wa = result.wideangle
+    closeup_b64 = base64.b64encode(closeup_bytes).decode("utf-8")
+    wideangle_b64 = base64.b64encode(wideangle_bytes).decode("utf-8")
+
+    task = run_dual_stream_task.delay(submission_id, closeup_b64, wideangle_b64)
+    logger.info(f"[{submission_id}] Module 2 task dispatched — task_id: {task.id}")
 
     return {
-        "submission_id": result.submission_id,
-        "closeup": {
-            "quality_passed":          cu.quality_passed,
-            "quality_score":           round(cu.quality_score, 2),
-            "quality_fail_reason":     cu.quality_fail_reason,
-            "color_method":            cu.color_method,
-            "mean_brightness_before":  round(cu.mean_brightness_before, 1),
-            "mean_brightness_after":   round(cu.mean_brightness_after, 1),
-            "processed_path":          cu.processed_path,
-            "seg_method":              cu.seg_method,
-            "sfv_border_irregularity": cu.sfv_border_irregularity,
-            "sfv_asymmetry_index":     cu.sfv_asymmetry_index,
-            "sfv_fractal_dimension":   cu.sfv_fractal_dimension,
-            "sfv_color_gradient":      cu.sfv_color_gradient,
-        },
-        "wideangle": {
-            "quality_passed":          wa.quality_passed,
-            "quality_score":           round(wa.quality_score, 2),
-            "quality_fail_reason":     wa.quality_fail_reason,
-            "color_method":            wa.color_method,
-            "mean_brightness_before":  round(wa.mean_brightness_before, 1),
-            "mean_brightness_after":   round(wa.mean_brightness_after, 1),
-            "processed_path":          wa.processed_path,
-        },
+        "status": "accepted",
+        "message": "Dual-stream processing dispatched to worker",
+        "submission_id": submission_id,
+        "task_id": task.id,
+        "poll": f"/api/v1/gateway/task/{task.id}",
+    }
+
+
+@router.get("/task/{task_id}")
+async def get_task_status(task_id: str):
+    """Polls the status of a Module 2 Celery task. States: PENDING -> STARTED -> SUCCESS | FAILURE"""
+    from modules.celery_app import celery_app
+    result = celery_app.AsyncResult(task_id)
+    return {
+        "task_id": task_id,
+        "status": result.status,
+        "result": result.result if result.ready() else None,
     }

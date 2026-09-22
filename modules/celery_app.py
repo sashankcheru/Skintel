@@ -19,8 +19,8 @@ celery_app = Celery(
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
     include=[
-        "modules.module1_bedrock.tasks",   # ETL task
-        # "modules.module2_gateway.tasks", # preprocessing — add when Module 2 complete
+        "modules.module1_bedrock.tasks",
+        "modules.module2_gateway.tasks",   # <- added
         # "modules.module3_vision.tasks",  # inference — add when Module 3 complete
     ],
 )

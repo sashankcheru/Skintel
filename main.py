@@ -126,8 +126,8 @@ async def system_status():
             "module2_gateway":     "pending",
             "module3_vision":      "pending",
             "module4_context":     "pending",
-            "module5_brain":       "pending",
-            "module6_standards":   "pending",
+            "module5_brain":       "active",
+            "module6_standards":   "active",
         },
         "storage": {
             "mongodb": "connected",
